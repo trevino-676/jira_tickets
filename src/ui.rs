@@ -27,6 +27,7 @@ pub fn render(f: &mut Frame, app: &mut App) {
     render_popup_form(f, app, chunks[1]);
     render_edit_help(f, app, chunks[2]);
     render_popup_status_list(f, app, chunks[1]);
+    render_info_section(f, app, chunks[1]);
 }
 
 fn render_title(f: &mut Frame, app: &App, area: ratatui::layout::Rect) {
@@ -53,6 +54,20 @@ fn render_title(f: &mut Frame, app: &App, area: ratatui::layout::Rect) {
         }
         AppState::SelectStatus => {
             let title = Paragraph::new("Update task status")
+                .style(
+                    Style::default()
+                        .fg(Color::LightBlue)
+                        .add_modifier(Modifier::BOLD),
+                )
+                .block(Block::default().borders(Borders::ALL));
+            f.render_widget(title, area);
+        }
+        AppState::Info => {
+            let i = match app.table_state.selected() {
+                Some(i) => i,
+                None => 0,
+            };
+            let title = Paragraph::new(format!("Task: {}", app.tasks[i].name))
                 .style(
                     Style::default()
                         .fg(Color::LightBlue)
@@ -149,6 +164,79 @@ fn render_edit_help(f: &mut Frame, app: &App, area: ratatui::layout::Rect) {
             .block(Block::default().borders(Borders::ALL).title("Controls"));
         f.render_widget(help, area);
     }
+}
+
+fn render_info_section(f: &mut Frame, app: &mut App, area: Rect) {
+    if app.app_state != AppState::Info {
+        return;
+    }
+    f.render_widget(Clear, area);
+
+    let outer_layout = Layout::default()
+        .direction(Direction::Horizontal)
+        .constraints(vec![Constraint::Percentage(20), Constraint::Percentage(80)])
+        .split(area);
+
+    let info_layout = Layout::default()
+        .direction(Direction::Vertical)
+        .constraints(vec![
+            Constraint::Percentage(10),
+            Constraint::Percentage(13),
+            Constraint::Percentage(13),
+            Constraint::Percentage(13),
+            Constraint::Percentage(13),
+            Constraint::Percentage(13),
+        ])
+        .split(outer_layout[0]);
+
+    let i = match app.table_state.selected() {
+        Some(i) => i,
+        None => 0,
+    };
+
+    let name = Paragraph::new(app.tasks[i].name.as_str())
+        .style(Style::default().fg(Color::White))
+        .block(Block::default().borders(Borders::ALL).title("Name"));
+    f.render_widget(name, info_layout[0]);
+
+    let status = Paragraph::new(app.tasks[i].status.as_str())
+        .style(Style::default().fg(Color::White))
+        .block(Block::default().borders(Borders::ALL).title("Status"));
+    f.render_widget(status, info_layout[1]);
+
+    let story_points = Paragraph::new(app.tasks[i].story_points.to_string())
+        .style(Style::default().fg(Color::White))
+        .block(Block::default().borders(Borders::ALL).title("Story points"));
+    f.render_widget(story_points, info_layout[2]);
+
+    let created_date = Paragraph::new(app.tasks[i].start_date.as_str())
+        .style(Style::default().fg(Color::White))
+        .block(Block::default().borders(Borders::ALL).title("Created at"));
+    f.render_widget(created_date, info_layout[3]);
+
+    let updated = Paragraph::new(app.tasks[i].update_date.as_str())
+        .style(Style::default().fg(Color::White))
+        .block(Block::default().borders(Borders::ALL).title("Last update"));
+    f.render_widget(updated, info_layout[4]);
+
+    let end = Paragraph::new(app.tasks[i].end_date.as_str())
+        .style(Style::default().fg(Color::White))
+        .block(Block::default().borders(Borders::ALL).title("Finished"));
+    f.render_widget(end, info_layout[5]);
+
+    let _ = app.get_task_info(app.tasks[i].id);
+
+    let mut items: Vec<String> = vec![];
+    for item in app.task_info.iter() {
+        items.push(format!(
+            "{} -> {}, {}",
+            item.prev_status, item.next_status, item.create_date
+        ));
+    }
+    let list = List::new(items)
+        .style(Style::default().fg(Color::White))
+        .block(Block::default().borders(Borders::ALL).title("History"));
+    f.render_widget(list, outer_layout[1]);
 }
 
 fn centered_rect(

@@ -38,6 +38,9 @@ pub fn run<B: ratatui::backend::Backend>(
                         app.decrease_story_points()?;
                         app.refresh_task()?;
                     }
+                    KeyCode::Char(' ') => {
+                        app.enter_info_mode();
+                    }
                     _ => {}
                 },
                 AppState::Editing => match key.code {
@@ -68,6 +71,10 @@ pub fn run<B: ratatui::backend::Backend>(
                         app.exit_status_mode();
                         app.refresh_task()?;
                     }
+                    _ => {}
+                },
+                AppState::Info => match key.code {
+                    KeyCode::Esc => app.exit_info_mode(),
                     _ => {}
                 },
             }

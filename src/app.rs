@@ -1,5 +1,5 @@
 use crate::db::Database;
-use crate::models::{AppState, Status, Task};
+use crate::models::{AppState, Status, Task, TaskInfo};
 use ratatui::widgets::{ListState, TableState};
 use std::error::Error;
 
@@ -15,6 +15,7 @@ pub struct App {
     pub current_page: u32,
     pub page_size: u32,
     pub total_count: u32,
+    pub task_info: Vec<TaskInfo>,
 }
 
 impl App {
@@ -50,6 +51,7 @@ impl App {
             current_page: 0,
             page_size: size,
             total_count: count,
+            task_info: vec![],
         })
     }
 
@@ -239,5 +241,18 @@ impl App {
 
     pub fn enter_status_mode(&mut self) {
         self.app_state = AppState::SelectStatus;
+    }
+
+    pub fn enter_info_mode(&mut self) {
+        self.app_state = AppState::Info;
+    }
+
+    pub fn exit_info_mode(&mut self) {
+        self.app_state = AppState::Normal;
+    }
+
+    pub fn get_task_info(&mut self, id: i64) -> Result<(), Box<dyn Error>> {
+        self.task_info = self.db.get_task_info(id)?;
+        Ok(())
     }
 }

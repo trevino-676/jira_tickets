@@ -3,4 +3,5 @@ pub enum AppState {
     Normal,
     Editing,
     SelectStatus,
+    Info,
 }

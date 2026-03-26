@@ -208,7 +208,7 @@ impl Database {
             "SELECT
                 prev_status,
                 next_status,
-                created_date
+                datetime(created_date, 'localtime')
             FROM info
             WHERE task_id = ?1
             ORDER BY created_date DESC",
