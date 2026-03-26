@@ -1,7 +1,9 @@
+mod app_state;
 mod status;
 mod task;
-mod app_state;
+mod task_info;
 
+pub use app_state::AppState;
 pub use status::Status;
 pub use task::Task;
-pub use app_state::AppState;
+pub use task_info::TaskInfo;

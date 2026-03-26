@@ -1,4 +1,4 @@
-use crate::models::{Status, Task};
+use crate::models::{Status, Task, TaskInfo};
 use chrono::Local;
 use rusqlite::{Connection, Result};
 
@@ -24,6 +24,18 @@ impl Database {
             start_date DATETIME DEFAULT CURRENT_TIMESTAMP,
             update_date DATETIME DEFAULT CURRENT_TIMESTAMP,
             end_date DATETIME DEFAULT NULL)",
+            [],
+        )?;
+
+        self.conn.execute(
+            "CREATE TABLE IF NOT EXISTS info (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                task_id INTEGER NOT NULL,
+                prev_status TEXT NOT NULL,
+                next_status TEXT NOT NULL,
+                created_date DATETIME DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (task_id) REFERENCES tasks(id)
+            )",
             [],
         )?;
         Ok(())
@@ -82,7 +94,16 @@ impl Database {
             start_date,
             IFNULL(end_date, ''),
             update_date
-        FROM tasks ORDER BY start_date ASC LIMIT ?1 OFFSET ?2",
+        FROM tasks
+        ORDER BY
+            CASE status
+                WHEN 'WIP' THEN 1
+                WHEN 'Revision' THEN 2
+                WHEN 'Selected' THEN 3
+                WHEN 'Done' THEN 4
+            END,
+            start_date ASC
+        LIMIT ?1 OFFSET ?2",
         )?;
 
         let tasks = stmt.query_map([page_size, offset], |row| {
@@ -107,7 +128,7 @@ impl Database {
         Ok(count as u32)
     }
 
-    pub fn update_status(&self, id: i64, status: Status) -> Result<()> {
+    pub fn update_status(&self, id: i64, prev_status: Status, status: Status) -> Result<()> {
         if status == Status::Done {
             let end_date = Local::now();
             let row_affected = self.conn.execute(
@@ -121,7 +142,6 @@ impl Database {
             if row_affected == 0 {
                 return Err(rusqlite::Error::QueryReturnedNoRows);
             }
-            return Ok(());
         } else {
             let update_date = Local::now();
             let row_affected = self.conn.execute(
@@ -132,6 +152,11 @@ impl Database {
                 return Err(rusqlite::Error::QueryReturnedNoRows);
             }
         }
+
+        self.conn.execute(
+            "INSERT INTO info (task_id, prev_status, next_status) VALUES (?1, ?2, ?3)",
+            [&id.to_string(), prev_status.as_ref(), status.as_ref()],
+        )?;
 
         Ok(())
     }
@@ -177,6 +202,29 @@ impl Database {
 
         Ok(())
     }
+
+    pub fn get_task_info(&self, task_id: i64) -> Result<Vec<TaskInfo>> {
+        let mut statement = self.conn.prepare(
+            "SELECT
+                prev_status,
+                next_status,
+                created_date
+            FROM info
+            WHERE task_id = ?1
+            ORDER BY created_date DESC",
+        )?;
+
+        let task_info = statement.query_map([task_id], |row| {
+            Ok(TaskInfo {
+                task_id: task_id,
+                prev_status: row.get(0)?,
+                next_status: row.get(1)?,
+                create_date: row.get(2)?,
+            })
+        })?;
+
+        task_info.collect()
+    }
 }
 
 #[cfg(test)]
@@ -212,7 +260,7 @@ mod tests {
             .expect("Cannot add new task");
 
         let mut tasks = db.get_tasks().expect("Failed to get tasks");
-        db.update_status(tasks[0].id, Status::Done)
+        db.update_status(tasks[0].id, Status::Selected, Status::Done)
             .expect("Failed to update tasks");
         tasks = db.get_tasks().expect("Failed to get tasks");
 
@@ -227,7 +275,7 @@ mod tests {
             .expect("Cannot add new task");
 
         let mut tasks = db.get_tasks().expect("Failed to get tasks");
-        db.update_status(tasks[0].id, Status::WIP)
+        db.update_status(tasks[0].id, Status::Selected, Status::WIP)
             .expect("Failed to update tasks");
         tasks = db.get_tasks().expect("Failed to get tasks");
 

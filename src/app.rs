@@ -173,7 +173,8 @@ impl App {
                 && let Some(st) = self.status_list.get(s)
             {
                 let st: Status = st.parse().unwrap();
-                self.db.update_status(task.id, st)?;
+                let prev_status = task.status.parse().unwrap();
+                self.db.update_status(task.id, prev_status, st)?;
             }
         }
         Ok(())
