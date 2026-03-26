@@ -1,6 +1,6 @@
 [package]
 name = "jira_tasks"
-version = "0.1.0"
+version = "0.2.0"
 authors = ["Luis Manuel Torres Trevino <kalak.sy10@icloud.com>"]
 description = "Personal task manager"
 license = "MIT"
