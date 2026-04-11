@@ -4,4 +4,5 @@ pub enum AppState {
     Editing,
     SelectStatus,
     Info,
+    Filters
 }

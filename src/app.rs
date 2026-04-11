@@ -1,5 +1,5 @@
 use crate::db::Database;
-use crate::models::{AppState, Status, Task, TaskInfo};
+use crate::models::{AppState, CurrentEditing, Status, Task, TaskInfo};
 use ratatui::widgets::{ListState, TableState};
 use std::error::Error;
 
@@ -16,6 +16,9 @@ pub struct App {
     pub page_size: u32,
     pub total_count: u32,
     pub task_info: Vec<TaskInfo>,
+    pub from: String,
+    pub to: String,
+    pub current_editing: Option<CurrentEditing>,
 }
 
 impl App {
@@ -52,6 +55,9 @@ impl App {
             page_size: size,
             total_count: count,
             task_info: vec![],
+            from: String::new(),
+            to: String::new(),
+            current_editing: None,
         })
     }
 
@@ -252,7 +258,51 @@ impl App {
     }
 
     pub fn get_task_info(&mut self, id: i64) -> Result<(), Box<dyn Error>> {
+        // self.update_story_points()?;
         self.task_info = self.db.get_task_info(id)?;
+        Ok(())
+    }
+
+    pub fn toggle_editing(&mut self) {
+        if let Some(edit_mode) = &self.current_editing {
+            match edit_mode {
+                CurrentEditing::FromDate => self.current_editing = Some(CurrentEditing::ToDate),
+                CurrentEditing::ToDate => self.current_editing = Some(CurrentEditing::FromDate),
+            };
+        } else {
+            self.current_editing = Some(CurrentEditing::FromDate);
+        }
+    }
+
+    // fn update_story_points(&mut self) -> Result<(), Box<dyn Error>> {
+    //     let time_now = Local::now();
+    //     let dt_time_now = time_now.with_timezone(&Utc);
+
+    //     for i in 0..self.tasks.len() {
+    //         let task = &mut self.tasks[i];
+    //         if task.end_date != "" {
+    //             continue;
+    //         }
+
+    //         let started_date =
+    //             DateTime::parse_from_str(&task.start_date, "%Y-%m-%d %H:%M:%S.%z").unwrap();
+    //         let dt_started_date_utc = started_date.with_timezone(&Utc);
+
+    //         let difference = dt_time_now - dt_started_date_utc;
+    //         self.tasks[i].story_points = difference.num_days() as i32;
+    //     }
+    //     Ok(())
+    // }
+
+    pub fn filter_tasks(&mut self) -> Result<(), Box<dyn Error>> {
+        let init_time: String = String::from("00:00:00");
+        let end_time: String = String::from("23:59:59");
+        self.tasks = self.db.get_task_by_dates(
+            format!("{} {}", self.from, init_time),
+            format!("{} {}", self.to, end_time),
+            self.current_page,
+            self.page_size,
+        )?;
         Ok(())
     }
 }

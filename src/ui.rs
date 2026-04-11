@@ -1,5 +1,5 @@
 use crate::app::App;
-use crate::models::AppState;
+use crate::models::{AppState, CurrentEditing};
 use ratatui::layout::Rect;
 use ratatui::style::Stylize;
 use ratatui::text::{Line, Span};
@@ -30,9 +30,13 @@ pub fn render(f: &mut Frame, app: &mut App) {
     render_info_section(f, app, chunks[1]);
 }
 
-fn render_title(f: &mut Frame, app: &App, area: ratatui::layout::Rect) {
+fn render_title(f: &mut Frame, app: &mut App, area: ratatui::layout::Rect) {
     match app.app_state {
-        AppState::Normal => {
+        AppState::Normal | AppState::Filters => {
+            let chunks = Layout::default()
+                .direction(Direction::Horizontal)
+                .constraints([Constraint::Percentage(50), Constraint::Percentage(50)])
+                .split(area);
             let title = Paragraph::new("iSeq2 tasks list")
                 .style(
                     Style::default()
@@ -40,7 +44,8 @@ fn render_title(f: &mut Frame, app: &App, area: ratatui::layout::Rect) {
                         .add_modifier(Modifier::BOLD),
                 )
                 .block(Block::default().borders(Borders::ALL));
-            f.render_widget(title, area);
+            f.render_widget(title, chunks[0]);
+            render_filters(f, app, chunks[1]);
         }
         AppState::Editing => {
             let title = Paragraph::new("Store new task")
@@ -185,7 +190,7 @@ fn render_info_section(f: &mut Frame, app: &mut App, area: Rect) {
             Constraint::Percentage(13),
             Constraint::Percentage(13),
             Constraint::Percentage(13),
-            Constraint::Percentage(13),
+            Constraint::Fill(1),
         ])
         .split(outer_layout[0]);
 
@@ -261,4 +266,36 @@ fn centered_rect(
             Constraint::Percentage((100 - percent_x) / 2),
         ])
         .split(popup_layout[1])[1]
+}
+
+fn render_filters(f: &mut Frame, app: &mut App, area: Rect) {
+    let chunks = Layout::default()
+        .direction(Direction::Horizontal)
+        .constraints([Constraint::Percentage(50), Constraint::Percentage(50)])
+        .split(area);
+
+    if app.app_state != AppState::Normal && app.app_state != AppState::Filters {
+        return;
+    }
+
+    let active_style = Style::default().fg(Color::LightYellow);
+    let mut from_block = Block::default().title("From").borders(Borders::ALL);
+    let mut to_block = Block::default().title("To").borders(Borders::ALL);
+
+    if let Some(editing) = &app.current_editing {
+        match editing {
+            CurrentEditing::FromDate => from_block = from_block.style(active_style),
+            CurrentEditing::ToDate => to_block = to_block.style(active_style),
+        };
+    }
+
+    let from_text = Paragraph::new(app.from.clone())
+        .block(from_block)
+        .style(Style::default().fg(Color::Cyan));
+    f.render_widget(from_text, chunks[0]);
+
+    let to_text = Paragraph::new(app.to.clone())
+        .block(to_block)
+        .style(Style::default().fg(Color::Cyan));
+    f.render_widget(to_text, chunks[1]);
 }
